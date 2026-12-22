@@ -102,7 +102,7 @@ export default defineConfig(({ command, mode }) => ({
       name: 'pawcream-offline-instax',
       enforce: 'pre',
       transform(code, id) {
-        if (id.endsWith('/src/components/AtelierWithInstax.tsx')) return applyOfflineInstax(code)
+        if (id.indexOf('/src/components/AtelierWithInstax.tsx') !== -1) return applyOfflineInstax(code)
       },
     },
     react(),
