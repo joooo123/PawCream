@@ -166,7 +166,7 @@ export default function PawCreamNotesBoard({ open, onClose, mobile, language }: 
     setComposerOpen(false)
     setStatus('')
     if (nextScope === 'mine' && !viewer) {
-      if (apiEnabled) askSignin('login')
+      if (apiEnabled || import.meta.env.MODE === 'xhs-demo') askSignin('login')
       else setStatus(copy.previewNeedLogin)
       return
     }
@@ -313,7 +313,7 @@ export default function PawCreamNotesBoard({ open, onClose, mobile, language }: 
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 2147483647,
+        zIndex: 200, // Above atelier overlays, below the account dialog (210).
         pointerEvents: 'auto',
         touchAction: 'manipulation',
         display: 'grid',

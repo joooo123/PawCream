@@ -1106,8 +1106,9 @@ export default function AtelierWithInstax(props: Props) {
                     key={colorKey}
                     style={{
                       marginTop: 7,
+                      marginInline: mobile ? -8 : undefined,
                       minHeight: '1.6em',
-                      fontSize: 20,
+                      fontSize: mobile ? 19 : 20,
                       color: theme.selectedText,
                       lineHeight: 1.6,
                       transition: 'color 220ms ease',

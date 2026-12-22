@@ -525,12 +525,32 @@ try {
   await detailClose.click()
   await wall.getByRole('button', { name: '关闭公共返图墙' }).click()
 
-  await appFrame.evaluate(() => {
-    window.dispatchEvent(new CustomEvent('pawcream:open-signin', { detail: { mode: 'login' } }))
-  })
+  await appFrame.getByRole('button', { name: 'Instax interaction' }).press('Enter')
+  const maker = appFrame.getByRole('dialog', { name: 'PawCream Instax maker' })
+  await maker.waitFor({ state: 'visible', timeout: 5000 })
+  await appFrame.evaluate(() => document.fonts.ready.then(() => true))
+  const colors = maker.locator('.pawcream-instax-dot')
+  if (await colors.count() !== 8) throw new Error('Expected eight Instax colors')
+  for (const color of await colors.all()) {
+    await color.click()
+    const slogan = await maker.getByText('make your intax', { exact: true }).evaluate((heading) => {
+      const text = heading.nextElementSibling
+      return {
+        value: text.textContent,
+        fits: text.scrollWidth <= text.clientWidth && text.clientHeight <= Math.ceil(parseFloat(getComputedStyle(text).lineHeight)),
+      }
+    })
+    if (!slogan.fits) throw new Error('Instax slogan does not fit one line: ' + slogan.value)
+  }
+  await maker.getByRole('button', { name: 'Close', exact: true }).click()
+
+  await appFrame.getByRole('button', { name: 'Note interaction' }).press('Enter')
+  const notes = appFrame.locator('[data-pawcream-notes-board="true"]')
+  await notes.getByRole('button', { name: '我的便签' }).click()
   const signin = appFrame.locator('.pawcream-signin-drop')
   const previewMessage = /当前为演示版本，不提供真实账号登录或注册|This demo does not support real account sign-in or registration/
   await signin.waitFor({ state: 'visible', timeout: 10000 })
+  await signin.getByLabel(/邮箱|Email/).click({ timeout: 5000 })
   await signin.getByLabel(/邮箱|Email/).fill('demo@example.com')
   await signin.locator('#pawcream-password').fill('not-a-real-password')
   await signin.locator('button[type="submit"]').click()
@@ -543,6 +563,9 @@ try {
   await signin.getByLabel(/邀请码|Invite code/).fill('DEMO')
   await signin.locator('button[type="submit"]').click()
   await signin.getByText(previewMessage).waitFor({ timeout: 5000 })
+
+  await signin.locator('.pawcream-signin-close').click({ timeout: 5000 })
+  await notes.getByRole('button', { name: '关闭留言板' }).click({ timeout: 5000 })
 
   if (apiRequests.length) {
     throw new Error('Demo attempted to call an API/backend: ' + apiRequests.join(' | '))
@@ -558,7 +581,8 @@ try {
   console.log('PASS: authoritative mobile toolbar keeps PawCream left and controls right in one 48px row')
   console.log('PASS: transparent overlay taps pass through to Light; LightOn is above the night veil and below the toolbar')
   console.log('PASS: mobile photo wall clears the Dynamic Island, uses circular × close buttons, and loads all 53 photos')
-  console.log('PASS: login and registration show demo-only messaging')
+  console.log('PASS: all eight Instax slogans fit one line')
+  console.log('PASS: My notes opens an interactive demo account dialog and closing it restores the board')
   console.log('PASS: no backend/API requests were made')
 } finally {
   await browser.close()
