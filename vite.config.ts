@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { applyOfflineInstax } from './xhs-mini-tool/offline-instax.mjs'
 
 const atelierAssetNames = [
   'background.png',
@@ -97,6 +98,13 @@ export default defineConfig(({ command, mode }) => ({
   plugins: [
     atelierTuningDefaults(),
     command === 'build' && (mode === 'webp' || mode === 'server-webp' || mode === 'xhs-demo') ? webpReferences() : null,
+    mode === 'xhs-demo' && {
+      name: 'pawcream-offline-instax',
+      enforce: 'pre',
+      transform(code, id) {
+        if (id.endsWith('/src/components/AtelierWithInstax.tsx')) return applyOfflineInstax(code)
+      },
+    },
     react(),
   ],
   // GitHub Pages main site and XHS demo use separate subpaths.

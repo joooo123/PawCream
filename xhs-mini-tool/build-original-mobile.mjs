@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* Build original PawCream React UI into a CSP-compatible offline mini-tool. */
 import fs from 'node:fs';
+import { applyOfflineInstax } from './offline-instax.mjs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
@@ -62,127 +63,10 @@ const originalPlugin={name:'original-pawcream-mobile',setup(build){
     }
   }
   if(args.path.endsWith(path.sep+'AtelierWithInstax.tsx')){
-    source=source.replace("  const openMyBox = async () => {",fs.readFileSync(path.join(root,'offline-box-cache-snippet.ts'),'utf8')+'\n  const openMyBox = async () => {');
-    // Keep the original Instax and tin-box React UIs, but replace their cloud
-    // handlers with a clearly labeled, persistent local-cache preview. The
-    // original website source remains untouched.
-    const patches=[
-      ['  const openMyBox = async () => {','  const retryBoxSync = async () => {',
-`  const openMyBox = async () => {
-    if (busy) return
-    setBusy(true)
-    setStatus('')
-    try {
-      const cached = await loadOfflineBoxPhotos()
-      setBoxPhotos(cached)
-      setBoxOwnerName('离线访客')
-      setNewestPhotoId(cached[0]?.id ?? null)
-      setBoxSyncStatus(cached.length
-        ? '已从小红书工具本地缓存恢复 ' + cached.length + ' 张拍立得'
-        : '铁盒还是空空的；新作品会保存在小红书工具本地缓存')
-      setStep('boxing')
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : '本地铁盒读取失败')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-`],
-      ['  const retryBoxSync = async () => {','  const deleteBoxPhoto = async (photo: PawCreamStoredPhoto) => {',
-`  const retryBoxSync = async () => {
-    setBoxSyncStatus('小红书离线版不支持云端同步；更多功能见工作室网站')
-  }
-
-`],
-      ['  const deleteBoxPhoto = async (photo: PawCreamStoredPhoto) => {','  useEffect(() => {',
-`  const deleteBoxPhoto = async (photo: PawCreamStoredPhoto) => {
-    if (busy) throw new Error('请等待上一项操作完成')
-    setBusy(true)
-    try {
-      await deleteOfflineBoxPhoto(photo.id)
-      setBoxPhotos(current => current.filter(item => item.id !== photo.id))
-      setNewestPhotoId(null)
-      setBoxSyncStatus('已从小红书工具本地缓存删除这张拍立得')
-    } catch (error) {
-      setBoxSyncStatus(error instanceof Error ? error.message : '删除本地拍立得失败')
-      throw error
-    } finally {
-      setBusy(false)
-    }
-  }
-
-`],
-      ['  const placeInBox = async () => {','  const renderEditableComposite = () => {',
-`  const placeInBox = async () => {
-    if (!frameMeta || !frameName || !allSlotsFilled || busy) return
-    setBusy(true)
-    setStatus('正在保存这一刻…')
-    try {
-      const blob = await composeFinishedPhoto(transparentFrameSrc, frameMeta, photos)
-      const saved: PawCreamStoredPhoto = {
-        id: 'offline-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
-        ownerId: 'offline-session',
-        ownerName: '离线访客',
-        imageBlob: blob,
-        sourceBlobs: frameMeta.slots.map((_, index) => photos[index]!.sourceBlob),
-        frameName, visibility: 'private',
-        createdAt: new Date().toISOString(),
-        cloudSynced: false,
-      }
-      const previousPhotos = boxPhotos.length
-        ? boxPhotos
-        : await loadOfflineBoxPhotos().catch(() => boxPhotos)
-      let boxPhoto = saved
-      let cacheMessage = ''
-      try {
-        boxPhoto = await saveOfflineBoxPhoto(saved)
-        cacheMessage = '已缓存到小红书工具；最多保留最近 ' + offlineBoxCacheLimit() + ' 张拍立得'
-      } catch (error) {
-        cacheMessage = '本次拍立得未能写入工具缓存：' +
-          (error instanceof Error ? error.message : '缓存失败') + '；当前页面仍可查看'
-      }
-      const nextPhotos = [boxPhoto, ...previousPhotos.filter(item => item.id !== boxPhoto.id)]
-        .slice(0, offlineBoxCacheLimit())
-      setBoxOwnerName('离线访客')
-      setBoxPhotos(nextPhotos)
-      setNewestPhotoId(boxPhoto.id)
-      setStep('boxing')
-      setStatus('')
-      setBoxSyncStatus(cacheMessage)
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : '生成拍立得失败')
-    } finally { setBusy(false) }
-  }
-
-`],
-    ];
-    for(const [startToken,endToken,replacement] of patches){
-      const a=source.indexOf(startToken),b=a>=0?source.indexOf(endToken,a+startToken.length):-1;
-      if(a<0||b<=a)throw Error('Unable to locate original Instax offline adapter: '+startToken);
-      source=source.slice(0,a)+replacement+source.slice(b);
-    }
+    source=applyOfflineInstax(source);
     const saveAlbumPropMarker = "                onDeletePhoto={deleteBoxPhoto}\n";
     if(!source.includes(saveAlbumPropMarker))throw Error('Unable to attach explicit save-to-album action');
     source=source.replace(saveAlbumPropMarker,saveAlbumPropMarker+"                onSaveToAlbum={saveBoxPhotoToAlbum}\n");
-    const makeAnotherOld = [
-      "onMakeAnother={() => {",
-      "                  cleanupPhotos()",
-      "                  setBoxPhotos([])",
-      "                  setNewestPhotoId(null)",
-      "                  setStep('select')",
-      "                  setStatus('')",
-      "                }}"
-    ].join('\n');
-    const makeAnotherNew = [
-      "onMakeAnother={() => {",
-      "                  cleanupPhotos()",
-      "                  setStep('select')",
-      "                  setStatus('')",
-      "                }}"
-    ].join('\n');
-    if(!source.includes(makeAnotherOld))throw Error('Unable to locate make-another cache reset');
-    source=source.replace(makeAnotherOld,makeAnotherNew);
   }
   // XHS-only responsive overrides: keep the public site untouched.
   if(args.path.endsWith(path.sep+'AtelierWithSignin.tsx')){

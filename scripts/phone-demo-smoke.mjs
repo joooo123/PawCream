@@ -567,6 +567,45 @@ try {
   await signin.locator('.pawcream-signin-close').click({ timeout: 5000 })
   await notes.getByRole('button', { name: '关闭留言板' }).click({ timeout: 5000 })
 
+  // Use a bundled image so the guest flow needs neither a real account nor personal photos.
+  const openInstax = () => appFrame.getByRole('button', { name: 'Instax interaction' }).press('Enter')
+  const boxButton = (name) => maker.getByRole('button', { name, exact: true })
+  const expectPrints = async (count) => {
+    await maker.getByText('离线访客', { exact: true }).waitFor({ timeout: 8000 })
+    await maker.getByText(`小盒子里已经有 ${count} 张拍立得`, { exact: true }).waitFor({ timeout: 8000 })
+    if (await signin.count()) throw new Error('Guest tin opened a sign-in dialog')
+  }
+  const reopenGuestBox = async () => {
+    const room = new URL(appFrame.url())
+    room.searchParams.set('scene', 'atelier')
+    await appFrame.goto(room.href, { waitUntil: 'domcontentloaded' })
+    await appFrame.locator('#pawcream-splash').waitFor({ state: 'hidden' })
+    await openInstax()
+    await maker.getByRole('button', { name: /我的铁盒/ }).click()
+  }
+  await openInstax()
+  for (let number = 1; number <= 3; number++) {
+    if (number > 1) await boxButton('再做一张').click()
+    await boxButton('ok!').click()
+    await boxButton('第 1 格，选择照片').click()
+    await appFrame.locator('input[aria-label="从图库选择照片"]').setInputFiles('dist/assets/home/Home_mobile.webp')
+    await boxButton('放入我的小盒子').click()
+    await expectPrints(Math.min(number, 2))
+  }
+  await reopenGuestBox()
+  await expectPrints(2)
+  await boxButton('全展开看看').click()
+  const [download] = await Promise.all([
+    page.waitForEvent('download', { timeout: 8000 }),
+    maker.getByRole('link', { name: '下载照片' }).click(),
+  ])
+  if (await download.failure()) throw new Error('Offline print download failed')
+  await boxButton('删除这张').click()
+  await boxButton('确定').click()
+  await maker.getByText('已从本地缓存删除这张拍立得').waitFor({ timeout: 5000 })
+  await reopenGuestBox()
+  await expectPrints(1)
+
   if (apiRequests.length) {
     throw new Error('Demo attempted to call an API/backend: ' + apiRequests.join(' | '))
   }
@@ -583,6 +622,7 @@ try {
   console.log('PASS: mobile photo wall clears the Dynamic Island, uses circular × close buttons, and loads all 53 photos')
   console.log('PASS: all eight Instax slogans fit one line')
   console.log('PASS: My notes opens an interactive demo account dialog and closing it restores the board')
+  console.log('PASS: guest Instax creation, browser limit, reload, download and deletion')
   console.log('PASS: no backend/API requests were made')
 } finally {
   await browser.close()

@@ -184,6 +184,7 @@ export default function InstaxTinBox({
   onMakeAnother,
   onClose,
 }: Props) {
+  const offlineGuest = import.meta.env?.MODE === 'xhs-demo'
   const [expanded, setExpanded] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
   const [dropDone, setDropDone] = useState(false)
@@ -298,7 +299,7 @@ export default function InstaxTinBox({
   }
 
   const openUnframedOriginal = async (photo: PawCreamStoredPhoto) => {
-    if (originalBusy) return
+    if (originalBusy || (offlineGuest && !photo.sourceBlobs?.length)) return
     setOriginalBusy(true)
     setPublishStatus('')
     try {
@@ -496,7 +497,7 @@ export default function InstaxTinBox({
               左右滑一滑，翻翻收好的每一张 ♡
             </div>
           )}
-          {isPawCreamApiEnabled() && syncStatus && <div role="status" style={{ fontSize: 12, color: textColor, marginTop: 6 }}>{syncStatus}</div>}
+          {(offlineGuest || isPawCreamApiEnabled()) && syncStatus && <div role="status" style={{ fontSize: 12, color: textColor, marginTop: 6 }}>{syncStatus}</div>}
           {isPawCreamApiEnabled() && photos.some(photo => !photo.cloudSynced) && (
             <button type="button" disabled={syncBusy} onClick={() => void onRetrySync()}
               style={{ marginTop: 6, ...themedButton, fontSize: 13, minHeight: 32 }}>
@@ -546,7 +547,9 @@ export default function InstaxTinBox({
                       if (index === activeIndex) void openUnframedOriginal(photo)
                       else setActiveIndex(index)
                     }}
-                    aria-label={`第 ${index + 1} 张拍立得，${index === activeIndex ? '点击查看无边框原图' : '点击选中'}`}
+                    aria-label={offlineGuest && index === activeIndex && !photo.sourceBlobs?.length
+                      ? `第 ${index + 1} 张拍立得`
+                      : `第 ${index + 1} 张拍立得，${index === activeIndex ? '点击查看无边框原图' : '点击选中'}`}
                     style={{
                       position: 'absolute',
                       left: '50%',
@@ -641,6 +644,12 @@ export default function InstaxTinBox({
                   >
                     删除这张
                   </button>
+                  {offlineGuest && active && (
+                    <a href={active.url} download={`PawCream-${active.id}`}
+                      style={{ ...themedButton, fontSize: mobile ? 14 : 15, textDecoration: 'none' }}>
+                      下载照片
+                    </a>
+                  )}
                   {sourceSlotsReady && sourceSlots.length > 0 && (
                     <button type="button" onClick={() => void togglePublished()} disabled={publishBusy || deleting} style={{
                       ...themedButton,
@@ -878,7 +887,7 @@ export default function InstaxTinBox({
         <div style={{ marginTop: 4, fontSize: mobile ? 14 : 16, color: textColor, opacity: .7 }}>
           {dropDone ? '收好啦 ♡' : '轻轻放进去…'}
         </div>
-        {isPawCreamApiEnabled() && syncStatus && <div role="status" style={{ marginTop: 5, fontSize: 12, color: textColor }}>{syncStatus}</div>}
+        {(offlineGuest || isPawCreamApiEnabled()) && syncStatus && <div role="status" style={{ marginTop: 5, fontSize: 12, color: textColor }}>{syncStatus}</div>}
         {isPawCreamApiEnabled() && photos.some(photo => !photo.cloudSynced) && (
           <button type="button" disabled={syncBusy} onClick={() => void onRetrySync()}
             style={{ marginTop: 6, border: `1px solid ${panelBorder}`,
@@ -915,12 +924,12 @@ export default function InstaxTinBox({
         />
 
         <div
-          aria-label={`${ownerName} 的姓名贴，点击修改昵称`}
-          title="点击修改昵称"
-          role="button"
-          tabIndex={0}
-          onClick={onEditNickname}
-          onKeyDown={(event) => {
+          aria-label={offlineGuest ? undefined : `${ownerName} 的姓名贴，点击修改昵称`}
+          title={offlineGuest ? undefined : '点击修改昵称'}
+          role={offlineGuest ? undefined : 'button'}
+          tabIndex={offlineGuest ? undefined : 0}
+          onClick={offlineGuest ? undefined : onEditNickname}
+          onKeyDown={offlineGuest ? undefined : (event) => {
             if (event.key === 'Enter' || event.key === ' ') {
               event.preventDefault()
               onEditNickname()
@@ -938,8 +947,8 @@ export default function InstaxTinBox({
             justifyContent: 'center',
             overflow: 'hidden',
             clipPath: 'ellipse(50% 50% at 50% 50%)',
-            pointerEvents: 'auto',
-            cursor: 'pointer',
+            pointerEvents: offlineGuest ? 'none' : 'auto',
+            cursor: offlineGuest ? 'default' : 'pointer',
           }}
         >
           <div
