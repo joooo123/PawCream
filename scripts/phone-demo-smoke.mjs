@@ -243,8 +243,12 @@ try {
   if (!shell.backgroundUrl.includes('demo-polka-bg')) {
     throw new Error('Uploaded polka-dot background image is missing: ' + shell.backgroundImage)
   }
-  if (shell.backgroundRepeat !== 'no-repeat' || shell.backgroundSize !== 'cover') {
-    throw new Error('Uploaded polka-dot background must cover the demo viewport without repeating: ' + JSON.stringify(shell))
+  const tileHeight = Number(shell.backgroundSize.match(/([\d.]+)px/)?.[1])
+  const { width, height } = page.viewportSize()
+  const halfCoverHeight = Math.max(width * 3 / 4, height) / 2
+  if (shell.backgroundImage.match(/url\(/g)?.length !== 2 || !shell.backgroundRepeat.startsWith('repeat-x') ||
+      !(tileHeight > halfCoverHeight && tileHeight < halfCoverHeight * 1.01)) {
+    throw new Error('Expected two overlapping rows of half-size polka-dot tiles: ' + JSON.stringify(shell))
   }
   const backgroundImageSize = await page.evaluate(async (src) => {
     const image = new Image()
@@ -547,7 +551,7 @@ try {
     throw new Error('Browser runtime errors: ' + runtimeErrors.join(' | '))
   }
 
-  console.log('PASS: cream background uses the uploaded polka-dot image with cover scaling')
+  console.log('PASS: demo background uses a 2x2 layout of the original polka-dot image')
   console.log('PASS: original cake cursor paints continuously across the iframe rim and rounded phone corners, without native fallback')
   console.log('PASS: solid light-blue phone bezel with exact 390x844 app viewport')
   console.log('PASS: authoritative mobile guide copy is asset-aligned; cabinet/bear labels are hidden and legacy prompts do not overlap')

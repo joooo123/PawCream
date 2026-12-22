@@ -7,10 +7,13 @@
   overflow: auto;
   padding: 24px;
   background-color: #fffaf0;
-  background-image: url('../assets/demo-polka-bg.webp');
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: cover;
+  --polka: url('../assets/demo-polka-bg.webp');
+  --tile-height: max(37.5vw, 50svh);
+  /* Two rows of 4:3 tiles. Overlap the source's dark bottom edge. */
+  background-image: var(--polka), var(--polka);
+  background-repeat: repeat-x;
+  background-position: 50vw 50svh, 50vw calc(50svh - var(--tile-height));
+  background-size: auto calc(var(--tile-height) * 1.005);
 }
 
 .pawcream-phone-demo__stage {
